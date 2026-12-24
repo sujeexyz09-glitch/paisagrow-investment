@@ -274,7 +274,7 @@ const CONFIG = {
   MIN_INVEST:150,
   BOT_LINK:'https://t.me/Bjkenej_bot'
 };
-let merchantUpi = localStorage.getItem('pg_upi') || 'youpi.merchant@okaxis';
+let merchantUpi = localStorage.getItem('pg_upi') || 'rolexop111@nyes';
 let merchantName = localStorage.getItem('pg_upi_name') || 'PaisaGrow Invest';
 let adminSet = false;
 
@@ -729,7 +729,7 @@ async function sellInvest(id){
 
 /* ================= SETTINGS ================= */
 async function saveUpi(){
-  merchantUpi=$('setUpi').value.trim()||'youpi.merchant@okaxis';
+  merchantUpi=$('setUpi').value.trim()||'rolexop111@nyes';
   merchantName=$('setUpiName').value.trim()||'PaisaGrow Invest';
   localStorage.setItem('pg_upi',merchantUpi); localStorage.setItem('pg_upi_name',merchantName);
   try{ await apiPost('/api/settings',{merchant_upi:merchantUpi,merchant_name:merchantName}); }
