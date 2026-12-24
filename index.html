@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="logo.png">
+<title>PaisaGrow — Investment App | Deposit • Invest • Withdraw</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  *{font-family:'Inter',sans-serif} .mono{font-family:'JetBrains Mono',monospace}
+  body{background:#060b14;color:#e8eef7}
+  .glass{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(10px)}
+  .gold{background:linear-gradient(135deg,#f5c542,#e8960c)} .green{background:linear-gradient(135deg,#10d98a,#059669)}
+  .grad-text{background:linear-gradient(90deg,#f5c542,#34d399);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .ticker{display:flex;gap:2.5rem;white-space:nowrap;animation:tick 28s linear infinite;width:max-content}
+  @keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  .brand-card{transition:.25s} .brand-card:hover{transform:translateY(-5px);border-color:rgba(245,197,66,.5)}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:80;display:none;align-items:flex-end;justify-content:center}
+  .modal.open{display:flex} .sheet{background:#0b1422;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;border:1px solid rgba(255,255,255,.12);padding:22px}
+  @media(min-width:640px){.modal{align-items:center}.sheet{border-radius:24px}}
+  input,select{background:#0f1b2e;border:1px solid #26374f;border-radius:12px;padding:12px 14px;width:100%;color:#fff;outline:none}
+  input:focus,select:focus{border-color:#f5c542}
+  .chip{padding:8px 12px;border-radius:999px;border:1px solid #26374f;font-size:12px;font-weight:700;cursor:pointer;background:#0f1b2e}
+  .chip.on{background:#f5c542;color:#111;border-color:#f5c542}
+  #qrcode img,#qrcode canvas{margin:0 auto;border-radius:12px;padding:8px;background:#fff}
+  ::-webkit-scrollbar{width:5px} ::-webkit-scrollbar-thumb{background:#33475f;border-radius:99px}
+  .logo-wrap{overflow:hidden;background:#16283f;display:inline-block;flex:none}
+.logo-wrap img{width:126%;height:126%;max-width:none;margin:-13% 0 0 -13%;object-fit:cover;display:block}
+.floaty{animation:floaty 5s ease-in-out infinite} @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+</style>
+</head>
+<body>
+
+<div id="toasts" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-[92vw] w-[340px] pointer-events-none"></div>
+
+<!-- ============ AUTH ============ -->
+<div id="authScreen" class="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
+  <div class="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-emerald-500/20 blur-3xl"></div>
+  <div class="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-amber-500/20 blur-3xl"></div>
+  <div class="glass rounded-3xl p-6 w-full max-w-md relative">
+    <div class="text-center">
+      <div class="flex justify-center mb-2"><span class="logo-wrap" style="width:92px;height:92px;border-radius:26px"><img src="logo.png" alt="PaisaGrow logo"></span></div>
+      <h1 class="text-3xl font-black">Paisa<span class="grad-text">Grow</span></h1>
+      <p class="text-sm text-slate-400 mt-1">India ke top brands me invest karo • Roz profit • Asaan withdrawal</p>
+    </div>
+    <div class="flex gap-1 bg-[#0f1b2e] p-1 rounded-2xl mt-6">
+      <button id="tabLogin" onclick="authTab('login')" class="flex-1 py-2.5 rounded-xl font-bold text-sm bg-amber-400 text-black">Login</button>
+      <button id="tabReg" onclick="authTab('reg')" class="flex-1 py-2.5 rounded-xl font-bold text-sm text-slate-300">Register</button>
+    </div>
+    <div class="space-y-3 mt-5">
+      <div id="nameWrap" class="hidden"><label class="text-xs font-bold text-slate-300">Poora naam</label><input id="authName" placeholder="e.g. Rahul Sharma" class="mt-1"></div>
+      <div><label class="text-xs font-bold text-slate-300">Mobile number (10 digit)</label><input id="authMobile" type="tel" maxlength="10" placeholder="98XXXXXXXX" class="mt-1 mono"></div>
+      <div><label class="text-xs font-bold text-slate-300">Password</label><input id="authPass" type="password" placeholder="••••••" class="mt-1"></div>
+      <button onclick="doAuth()" class="w-full py-3.5 rounded-2xl gold text-black font-black text-base shadow-lg shadow-amber-500/25 active:scale-[.99]">Aage badho →</button>
+      <p class="text-[11px] text-slate-500 text-center">Account banate hi tumhari detail Telegram bot (@Bjkenej_bot) pe admin ko jayegi. Demo build — apna paisa daalne se pehle rules dhyaan se padho.</p>
+    </div>
+    <div class="grid grid-cols-3 gap-2 mt-5 text-center text-[11px] font-bold">
+      <div class="glass rounded-xl py-2.5">₹150 se<br><span class="text-emerald-400">Deposit</span></div>
+      <div class="glass rounded-xl py-2.5">12 Brands<br><span class="text-amber-400">Invest</span></div>
+      <div class="glass rounded-xl py-2.5">₹200 se<br><span class="text-sky-400">Withdraw</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="appScreen" class="hidden min-h-screen pb-24">
+  <!-- Header -->
+  <header class="sticky top-0 z-40 bg-[#060b14]/92 backdrop-blur border-b border-white/10">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2"><span class="logo-wrap" style="width:40px;height:40px;border-radius:12px"><img src="logo.png" alt="PaisaGrow logo"></span>
+        <div><p class="font-black leading-none">Paisa<span class="grad-text">Grow</span></p><p id="botStatus" class="text-[10px] text-emerald-400">● Bot connected: @Bjkenej_bot</p></div></div>
+      <div class="flex items-center gap-2">
+        <a href="https://t.me/Bjkenej_bot" target="_blank" class="hidden sm:block text-xs font-bold bg-sky-500/15 border border-sky-400/40 text-sky-300 px-3 py-2 rounded-xl">✈️ Telegram Bot</a>
+        <button onclick="showPage('profile')" class="text-xs font-bold bg-white/5 border border-white/10 px-3 py-2 rounded-xl">👤 <span id="hUser">Account</span></button>
+        <button onclick="logout()" class="text-xs font-bold bg-white/5 border border-white/10 px-3 py-2 rounded-xl">Logout</button>
+      </div>
+    </div>
+    <div class="overflow-hidden border-t border-white/5 py-1.5 bg-black/30"><div id="ticker" class="ticker text-[11px] mono font-bold"></div></div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 pt-5">
+
+  <!-- ===== HOME ===== -->
+  <section id="page-home" class="page">
+    <div class="grid lg:grid-cols-5 gap-4">
+      <div class="lg:col-span-3 relative rounded-3xl overflow-hidden border border-amber-400/25 min-h-[240px]">
+        <img src="hero.png" onerror="this.src='https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=1200&q=80&auto=format&fit=crop'" class="absolute inset-0 w-full h-full object-cover opacity-70">
+        <div class="absolute inset-0 bg-gradient-to-r from-[#060b14] via-[#060b14]/70 to-transparent"></div>
+        <div class="relative p-6">
+          <span class="text-[11px] font-black bg-amber-400 text-black px-2.5 py-1 rounded-full">⭐ 12 TOP BRANDS</span>
+          <h2 class="text-3xl sm:text-4xl font-black mt-3 leading-tight">Apna paisa<br><span class="grad-text">badhao roz.</span></h2>
+          <p class="text-sm text-slate-300 mt-2 max-w-sm">Reliance, HDFC, Bitcoin, Gold — 12 brands me invest karo, roz profit kamao.</p>
+          <div class="flex gap-2 mt-4">
+            <button onclick="openDeposit()" class="green text-black font-black px-5 py-3 rounded-2xl text-sm">💰 Deposit ₹150+</button>
+            <button onclick="showPage('brands')" class="glass font-black px-5 py-3 rounded-2xl text-sm">📈 Invest karo</button>
+          </div>
+        </div>
+      </div>
+      <!-- Wallet card -->
+      <div class="lg:col-span-2 glass rounded-3xl p-5">
+        <p class="text-xs font-bold text-slate-400">👋 Namaste, <span id="uName" class="text-white"></span> <span id="uMobile" class="mono text-slate-500"></span></p>
+        <p class="text-[11px] text-slate-400 mt-4 font-bold">WALLET BALANCE (invest ke liye)</p>
+        <p id="wBalance" class="text-3xl font-black">₹0</p>
+        <div class="grid grid-cols-3 gap-2 mt-3 text-center">
+          <div class="bg-black/30 rounded-xl py-2"><p class="text-[10px] text-slate-400">Withdrawable</p><p id="wWithdrawable" class="font-black text-emerald-400 text-sm">₹0</p></div>
+          <div class="bg-black/30 rounded-xl py-2"><p class="text-[10px] text-slate-400">Invested</p><p id="wInvested" class="font-black text-amber-400 text-sm">₹0</p></div>
+          <div class="bg-black/30 rounded-xl py-2"><p class="text-[10px] text-slate-400">Total Profit</p><p id="wProfit" class="font-black text-sky-400 text-sm">₹0</p></div>
+        </div>
+        <div class="flex gap-2 mt-4">
+          <button onclick="openDeposit()" class="flex-1 green text-black font-black py-3 rounded-xl text-sm">+ Deposit</button>
+          <button onclick="openWithdraw()" class="flex-1 gold text-black font-black py-3 rounded-xl text-sm">↗ Withdraw</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Plans preview -->
+    <div class="flex items-center justify-between mt-7 mb-3">
+      <h3 class="text-xl font-black">💎 Investment Plans <span class="text-xs text-slate-400 font-bold">alag-alag price ke liye</span></h3>
+      <button onclick="showPage('plans')" class="text-xs font-bold text-amber-400">Saare plans →</button>
+    </div>
+    <div id="homePlans" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+    <!-- Brands preview -->
+    <div class="flex items-center justify-between mt-7 mb-3">
+      <h3 class="text-xl font-black">🔥 Top Brands me Invest karo</h3>
+      <button onclick="showPage('brands')" class="text-xs font-bold text-amber-400">Saare dekho →</button>
+    </div>
+    <div id="homeBrands" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+  </section>
+
+  <!-- ===== BRANDS ===== -->
+  <section id="page-brands" class="page hidden">
+    <h3 class="text-2xl font-black">📈 Saare Brands <span class="text-sm text-slate-400 font-bold">— min invest ₹150</span></h3>
+    <div class="flex gap-2 mt-4 overflow-x-auto pb-1" id="catChips"></div>
+    <div id="allBrands" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4"></div>
+  </section>
+
+  <!-- ===== PLANS ===== -->
+  <section id="page-plans" class="page hidden">
+    <h3 class="text-2xl font-black">💎 Investment Plans</h3>
+    <p class="text-sm text-slate-400 mt-1">Apne budget ke hisaab se plan chuno — zyada paisa, zyada % profit. Amount plan ki range me hi hona chahiye.</p>
+    <div id="allPlans" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-5"></div>
+    <div class="glass rounded-3xl p-4 mt-5 text-xs leading-relaxed text-slate-300">
+      <p class="font-black text-white text-sm mb-1">ℹ️ Plans kaise kaam karte hain?</p>
+      Plan me invest karte hi profit roz tumhare wallet me judta hai. Kabhi bhi Portfolio se <b>Sell</b> karke principal + profit withdrawable kar sakte ho, ya duration poora hone par auto-mature ho jata hai. Balance kam ho to pehle Deposit karo.
+    </div>
+  </section>
+
+  <!-- ===== PORTFOLIO ===== -->
+  <section id="page-portfolio" class="page hidden">
+    <h3 class="text-2xl font-black">💼 Mera Portfolio</h3>
+    <div id="portfolioList" class="space-y-3 mt-4"></div>
+  </section>
+
+  <!-- ===== WALLET ===== -->
+  <section id="page-wallet" class="page hidden">
+    <h3 class="text-2xl font-black">👛 Wallet & Transactions</h3>
+    <div class="grid md:grid-cols-2 gap-4 mt-4">
+      <div class="rounded-3xl p-5 green text-black">
+        <p class="font-black text-lg">💰 Deposit</p><p class="text-xs font-bold opacity-70">Min ₹150 • Max ₹10,000 • UPI QR + UTR verify</p>
+        <button onclick="openDeposit()" class="mt-3 bg-black text-white font-black px-5 py-3 rounded-xl text-sm w-full">Deposit karo →</button>
+      </div>
+      <div class="rounded-3xl p-5 gold text-black">
+        <p class="font-black text-lg">↗ Withdraw</p><p class="text-xs font-bold opacity-70">Min ₹200 • Max ₹50,000 • Sirf profit / sell ke baad ke paise</p>
+        <button onclick="openWithdraw()" class="mt-3 bg-black text-white font-black px-5 py-3 rounded-xl text-sm w-full">Withdraw karo →</button>
+      </div>
+    </div>
+    <div class="glass rounded-3xl p-4 mt-4 text-xs leading-relaxed text-slate-300">
+      <p class="font-black text-white text-sm mb-1">⚠️ Withdrawal Rule (dhyaan do)</p>
+      Deposit ke paise seedha withdraw <b>nahi</b> hote. Pehle kisi brand me <b>invest</b> karna padega. Jo profit banta hai woh seedha <b>Withdrawable</b> me jata hai. Investment sell/mature hone par principal bhi withdrawable ho jata hai. Isi liye daily profit dekh ke hi withdraw lagao.
+    </div>
+    <h4 class="font-black mt-6 mb-2">🧾 Saari Transactions</h4>
+    <div id="txnList" class="space-y-2"></div>
+  </section>
+
+  <!-- ===== PROFILE ===== -->
+  <section id="page-profile" class="page hidden">
+    <h3 class="text-2xl font-black">👤 Profile & Settings</h3>
+    <div class="glass rounded-3xl p-5 mt-4 space-y-3 max-w-xl">
+      <p class="text-sm"><b>Naam:</b> <span id="pName"></span><br><b>Mobile:</b> <span id="pMobile" class="mono"></span></p>
+      <div class="border-t border-white/10 pt-3">
+        <p class="font-black text-sm">🏦 Merchant UPI ID (deposit QR isi pe banega)</p>
+        <p class="text-[11px] text-slate-400 mb-2">Admin: apna real UPI ID yahan daalo (GPay/PhonePe/BHIM). Default file wala demo UPI hai.</p>
+        <input id="setUpi" class="mono" placeholder="yourname@okaxis">
+        <input id="setUpiName" class="mt-2" placeholder="Merchant naam (QR pe dikhega)">
+        <button onclick="saveUpi()" class="mt-2 gold text-black font-black px-4 py-2.5 rounded-xl text-sm">Save UPI Settings</button>
+      </div>
+      <div class="border-t border-white/10 pt-3">
+        <p class="font-black text-sm">✈️ Telegram Bot — Admin setup (ek baar)</p>
+        <p class="text-[11px] text-slate-400 leading-relaxed">1) Bot kholo: <a class="text-sky-400 font-bold" href="https://t.me/Bjkenej_bot" target="_blank">@Bjkenej_bot</a><br>2) <b>/start</b> dabao, phir <b>/setadmin</b> bhejo — tum hi admin ban jaoge<br>3) Ab saare deposit, withdraw, invest, register ki detail bot pe aayegi, saath me Approve/Reject buttons ke saath. (Setadmin se pehle ke events queue me ruk jayenge aur setadmin ke baad ek saath aa jayenge)</p>
+      </div>
+      <button onclick="logout()" class="w-full py-3 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-300 font-bold text-sm">Logout</button>
+    </div>
+  </section>
+  </main>
+
+  <!-- Bottom nav -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-[#0a1322]/95 backdrop-blur border-t border-white/10">
+    <div class="max-w-2xl mx-auto grid grid-cols-6 text-[10px] font-bold">
+      <button data-nav="home" onclick="showPage('home')" class="navb py-3 text-amber-400">🏠<br>Home</button>
+      <button data-nav="brands" onclick="showPage('brands')" class="navb py-3 text-slate-400">📈<br>Brands</button>
+      <button onclick="openDeposit()" class="py-2"><span class="green text-black w-11 h-11 rounded-full flex items-center justify-center text-xl font-black mx-auto -mt-5 border-4 border-[#0a1322]">+</span><span class="text-emerald-400">Deposit</span></button>
+      <button data-nav="plans" onclick="showPage('plans')" class="navb py-3 text-slate-400">💎<br>Plans</button>
+      <button data-nav="portfolio" onclick="showPage('portfolio')" class="navb py-3 text-slate-400">💼<br>Portfolio</button>
+      <button data-nav="wallet" onclick="showPage('wallet')" class="navb py-3 text-slate-400">👛<br>Wallet</button>
+    </div>
+  </nav>
+</div>
+
+<!-- ============ DEPOSIT MODAL ============ -->
+<div id="depositModal" class="modal"><div class="sheet">
+  <div class="flex justify-between items-center"><h3 class="font-black text-xl">💰 Deposit</h3><button onclick="closeModal('depositModal')" class="text-2xl text-slate-400">×</button></div>
+  <p class="text-xs text-slate-400 mt-1">Min ₹150 • Max ₹10,000 • Pehle amount daalo, QR scan karke pay karo, phir 12-digit UTR verify karo.</p>
+  <div id="depStep1" class="mt-4 space-y-3">
+    <label class="text-xs font-bold">Amount (₹)</label>
+    <input id="depAmount" type="number" min="150" max="10000" placeholder="150 - 10000" oninput="depQrPreview()">
+    <div class="flex gap-2 flex-wrap">
+      <button class="chip" onclick="depChip(150,this)">₹150</button><button class="chip" onclick="depChip(500,this)">₹500</button>
+      <button class="chip" onclick="depChip(1000,this)">₹1,000</button><button class="chip" onclick="depChip(5000,this)">₹5,000</button><button class="chip" onclick="depChip(10000,this)">₹10,000 MAX</button>
+    </div>
+    <button onclick="depGenerate()" class="w-full py-3.5 rounded-2xl green text-black font-black">UPI QR Generate karo →</button>
+    <p class="text-[11px] text-slate-500">ℹ️ Deposit ke paise se pehle kisi brand me <b>invest</b> karna hoga — seedha withdraw nahi hoga. Profit aur sell/mature ke paise hi withdraw honge (details Withdraw section me).</p>
+  </div>
+  <div id="depStep2" class="hidden mt-4">
+    <div class="flex flex-col items-center bg-[#0f1b2e] border border-white/10 rounded-2xl p-4">
+      <p class="font-black text-lg" id="depQrAmt"></p><p class="text-[11px] text-slate-400 mono" id="depQrUpi"></p>
+      <div id="qrcode" class="mt-3"></div>
+      <p class="text-[11px] text-slate-400 mt-2">GPay / PhonePe / Paytm / BHIM se scan karo</p>
+      <a id="depUpiLink" href="#" class="text-amber-400 text-xs font-bold mt-1">📱 UPI App kholo →</a>
+    </div>
+    <label class="text-xs font-bold block mt-4">12-Digit UTR / Ref Number (payment ke baad)</label>
+    <input id="depUtr" maxlength="12" placeholder="e.g. 435812345678" class="mono mt-1 tracking-widest">
+    <button onclick="depVerify()" class="w-full py-3.5 rounded-2xl gold text-black font-black mt-3">✅ Verify & Deposit karo</button>
+    <button onclick="backToDep1()" class="w-full py-2.5 text-xs font-bold text-slate-400 mt-1">← Amount badlo</button>
+  </div>
+</div></div>
+
+<!-- ============ WITHDRAW MODAL ============ -->
+<div id="withdrawModal" class="modal"><div class="sheet">
+  <div class="flex justify-between items-center"><h3 class="font-black text-xl">↗ Withdraw</h3><button onclick="closeModal('withdrawModal')" class="text-2xl text-slate-400">×</button></div>
+  <div id="wdRuleBox" class="text-xs rounded-xl px-3 py-2.5 mt-3 leading-relaxed"></div>
+  <div class="space-y-3 mt-4">
+    <div><label class="text-xs font-bold">Amount (₹) — Min 200 • Max 50,000</label><input id="wdAmount" type="number" placeholder="200 - 50000" class="mt-1"></div>
+    <div><label class="text-xs font-bold">UPI ID jisme paise bhejne hain</label><input id="wdUpi" placeholder="yourname@okaxis / 98765@paytm" class="mt-1 mono"></div>
+    <button onclick="doWithdraw()" class="w-full py-3.5 rounded-2xl gold text-black font-black">Withdraw Request lagao →</button>
+    <p class="text-[11px] text-slate-500">Request Telegram bot pe admin ko jayegi. Admin Approve karega tabhi paise process honge. Reject ho to paise wapas withdrawable me aa jayenge.</p>
+  </div>
+</div></div>
+
+<!-- ============ INVEST MODAL ============ -->
+<div id="investModal" class="modal"><div class="sheet">
+  <div class="flex justify-between items-center"><h3 class="font-black text-xl" id="invTitle">Invest</h3><button onclick="closeModal('investModal')" class="text-2xl text-slate-400">×</button></div>
+  <img id="invImg" class="w-full h-40 object-cover rounded-2xl mt-3">
+  <div id="invInfo" class="text-xs text-slate-300 mt-3 leading-relaxed"></div>
+  <div id="invRangeNote"></div>
+  <label class="text-xs font-bold block mt-4" id="invAmtLbl">Kitna invest karna hai? (Min ₹150)</label>
+  <input id="invAmount" type="number" min="150" placeholder="e.g. 1000" class="mt-1" oninput="invPreview()">
+  <div class="flex gap-2 flex-wrap mt-2">
+    <button class="chip" onclick="invChip(150,this)">₹150</button><button class="chip" onclick="invChip(500,this)">₹500</button>
+    <button class="chip" onclick="invChip(1000,this)">₹1,000</button><button class="chip" onclick="invChip(5000,this)">₹5,000</button>
+  </div>
+  <div id="invPreview" class="text-xs bg-black/30 rounded-xl p-3 mt-3 leading-relaxed"></div>
+  <button onclick="doInvest()" class="w-full py-3.5 rounded-2xl green text-black font-black mt-3">🚀 Invest Confirm karo</button>
+</div></div>
+
+<script>
+/* ================= CONFIG ================= */
+const CONFIG = {
+  MIN_DEPOSIT:150, MAX_DEPOSIT:10000,
+  MIN_WITHDRAW:200, MAX_WITHDRAW:50000,
+  MIN_INVEST:150,
+  BOT_LINK:'https://t.me/Bjkenej_bot'
+};
+let merchantUpi = localStorage.getItem('pg_upi') || 'youpi.merchant@okaxis';
+let merchantName = localStorage.getItem('pg_upi_name') || 'PaisaGrow Invest';
+let adminSet = false;
+
+const BRANDS = [
+ {id:'reliance',name:'Reliance Industries',cat:'Indian',emoji:'🛢️',price:2985,chg:+2.4,daily:0.8,days:30,risk:'Low',img:'photo-1611974789855-9c2a0a7236a3',desc:'India ki sabse badi company — energy, retail (JioMart), telecom. Stable aur trusted.'},
+ {id:'hdfc',name:'HDFC Bank',cat:'Indian',emoji:'🏦',price:1742,chg:+1.1,daily:0.6,days:30,risk:'Low',img:'photo-1501167786227-4cba60f6d58f',desc:'Desh ka top private bank. Nivesh ke liye sabse safe options me se ek.'},
+ {id:'infosys',name:'Infosys',cat:'Indian',emoji:'💻',price:1688,chg:+0.8,daily:0.9,days:15,risk:'Medium',img:'photo-1551434678-e076c223a692',desc:'Global IT services giant — duniya bhar ki companies ko software deta hai.'},
+ {id:'tata',name:'Tata Steel',cat:'Indian',emoji:'🏭',price:162,chg:+3.2,daily:1.0,days:15,risk:'Medium',img:'photo-1565043666747-69f6646db940',desc:'Tata group ka steel business. Infrastructure growth ke saath badhta hai.'},
+ {id:'nifty',name:'Nifty 50 Index',cat:'Indian',emoji:'🇮🇳',price:26140,chg:+0.6,daily:0.7,days:15,risk:'Low',img:'photo-1590283603385-17ffb3a7f29f',desc:'Top 50 Indian companies ka index — ek saath poore market me hissa.'},
+ {id:'apple',name:'Apple Inc.',cat:'Global',emoji:'🍎',price:228,chg:+1.8,daily:1.2,days:7,risk:'Medium',img:'photo-1559526324-4b87b5e36e44',desc:'iPhone wali company. Duniya ki sabse zyada valuable tech company.'},
+ {id:'tesla',name:'Tesla',cat:'Global',emoji:'🚗',price:342,chg:+4.1,daily:1.5,days:7,risk:'High',img:'photo-1560958089-b8a1929cea89',desc:'EV cars aur AI robotics. Zyada risk, zyada return wala option.'},
+ {id:'amazon',name:'Amazon',cat:'Global',emoji:'📦',price:205,chg:+1.4,daily:1.1,days:15,risk:'Medium',img:'photo-1526304640581-d334cdbbf45e',desc:'E-commerce + AWS cloud. Global growth ka king.'},
+ {id:'bitcoin',name:'Bitcoin',cat:'Crypto',emoji:'₿',price:97400,chg:+5.6,daily:2.0,days:7,risk:'High',img:'photo-1621761191319-c6fb62004040',desc:'Sabse pehli aur badi cryptocurrency. Fast moves, dhyaan se invest karo.'},
+ {id:'ethereum',name:'Ethereum',cat:'Crypto',emoji:'Ξ',price:3420,chg:+3.9,daily:1.8,days:7,risk:'High',img:'photo-1622790698141-94e30457ef12',desc:'Smart contracts wala blockchain. Web3 aur DeFi ki neev.'},
+ {id:'gold',name:'Gold 24K',cat:'Commodity',emoji:'🥇',price:7890,chg:+0.4,daily:0.5,days:30,risk:'Low',img:'photo-1610375461246-83df859d849d',desc:'Sona humesha safe. Lambe time ke liye bharosemand option.'},
+ {id:'realestate',name:'Real Estate Fund',cat:'Commodity',emoji:'🏠',price:1240,chg:+1.0,daily:0.9,days:30,risk:'Medium',img:'photo-1560518883-ce09059eeffa',desc:'Shehron ki properties me hissa — bina ghar khareede real estate return.'},
+];
+const U = id => `https://images.unsplash.com/${id}?w=900&q=80&auto=format&fit=crop`;
+const PLANS = [
+ {id:'starter',name:'Starter Plan',emoji:'🌱',min:150,max:999,daily:0.8,days:15,grad:'linear-gradient(135deg,#059669,#065f46)',tag:'Beginners ke liye best',feats:['Chhote paiso se shuruaat','Roz profit wallet me','Kabhi bhi sell karo']},
+ {id:'silver',name:'Silver Plan',emoji:'🥈',min:1000,max:2999,daily:1.2,days:15,grad:'linear-gradient(135deg,#64748b,#334155)',tag:'Sabse popular plan',feats:['Balance budget plan','Roz 1.2% profit','15 din me full maturity']},
+ {id:'gold',name:'Gold Plan',emoji:'🥇',min:3000,max:5999,daily:1.6,days:20,grad:'linear-gradient(135deg,#d97706,#92400e)',tag:'Zyada return chahiye to',feats:['1.6%/din solid return','20 din duration','Profit seedha withdrawable']},
+ {id:'platinum',name:'Platinum Plan',emoji:'💎',min:6000,max:10000,daily:2.2,days:30,grad:'linear-gradient(135deg,#7c3aed,#4c1d95)',tag:'Premium investors',feats:['2.2%/din high return','30 din premium plan','Sell kabhi bhi karo']},
+ {id:'diamond',name:'VIP Diamond Plan',emoji:'👑',min:10001,max:25000,daily:2.5,days:30,grad:'linear-gradient(135deg,#db2777,#831843)',tag:'Maximum profit plan',feats:['Sabse zyada 2.5%/din','₹25,000 tak invest karo','VIP priority support']},
+];
+
+/* ================= HELPERS ================= */
+const $ = id => document.getElementById(id);
+const fmt = n => '₹' + Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:0});
+const fmt2 = n => '₹' + Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num = v => parseFloat(v||0);
+function toast(msg,type='info'){
+  const c=$('toasts'),d=document.createElement('div');
+  const col={success:'bg-emerald-950/95 border-emerald-400/50 text-emerald-100',error:'bg-rose-950/95 border-rose-400/50 text-rose-100',info:'bg-[#0f1b2e]/95 border-amber-400/40 text-amber-50'}[type];
+  d.className=`pointer-events-auto border rounded-2xl px-4 py-3 text-xs font-bold shadow-2xl ${col}`;d.textContent=msg;
+  c.appendChild(d);setTimeout(()=>{d.style.opacity='0';d.style.transition='.4s';setTimeout(()=>d.remove(),400)},3400);
+}
+function genId(p){return p+'_'+Math.random().toString(36).substring(2,9).toUpperCase()}
+function closeModal(id){$(id).classList.remove('open')}
+
+/* ================= API ================= */
+let session = null; try{ session = JSON.parse(localStorage.getItem('pg_session')||'null'); }catch(e){}
+let user = null;
+/* ===== Local (static/GitHub Pages) fallback engine =====
+   Server mile to server use hoga (poora system + Telegram).
+   Server na mile (GitHub Pages) to ye localStorage engine chalta hai — data usi device me save hota hai. */
+let localMode = false;
+let LDB = null;
+function ldbLoad(){
+  try{ LDB = JSON.parse(localStorage.getItem('pg_local_db')||'null'); }catch(e){ LDB = null; }
+  if(!LDB || !LDB.users) LDB = {users:{}, settings:{merchant_upi:merchantUpi, merchant_name:merchantName}};
+  return LDB;
+}
+function ldbSave(){ try{ localStorage.setItem('pg_local_db', JSON.stringify(LDB)); }catch(e){} }
+function lGen(p){ return p+'_'+Math.random().toString(36).substring(2,9).toUpperCase(); }
+function lAddTxn(u, txn){ txn.id = txn.id||lGen('TXN'); txn.at = Date.now(); u.txns = u.txns||{}; u.txns[txn.id] = txn; return txn; }
+function lAccrue(u){
+  for(const id in (u.investments||{})){
+    const inv = u.investments[id]; if(inv.status!=='ACTIVE') continue;
+    const days = (Date.now()-inv.startAt)/86400000;
+    const maxp = inv.amount*inv.daily/100*inv.days;
+    const profit = Math.round(Math.min(inv.amount*inv.daily/100*days, maxp)*100)/100;
+    const delta = Math.round((profit-(inv.profitCredited||0))*100)/100;
+    if(delta > 0.009){ inv.profitCredited = profit; u.withdrawable = Math.round(((u.withdrawable||0)+delta)*100)/100; u.totalProfit = Math.round(((u.totalProfit||0)+delta)*100)/100; }
+    if(days >= inv.days){ inv.status='MATURED'; inv.maturedAt=Date.now(); u.withdrawable = Math.round(((u.withdrawable||0)+inv.amount)*100)/100;
+      lAddTxn(u,{type:'MATURE',label:inv.brandName+' mature — principal wapas',amount:inv.amount,brand:inv.brandName}); }
+  }
+}
+function lPublic(u){ lAccrue(u); const c = JSON.parse(JSON.stringify(u)); delete c.password; return c; }
+function lErr(m){ return {ok:false, error:m}; }
+function lWrap(u){ const r = {ok:true, user:lPublic(u)}; ldbSave(); return r; }
+function localHandle(path, body){
+  body = body || {};
+  const db = ldbLoad(), users = db.users;
+  const auth = () => {
+    const u = users[String(body.mobile||'')];
+    if(!u) return {e:lErr('User nahi mila — register karo')};
+    if(u.password !== String(body.password||'')) return {e:lErr('Galat password')};
+    return {u};
+  };
+  if(path.endsWith('/register')){
+    const name = String(body.name||'').trim(), mobile = String(body.mobile||'').trim(), pw = String(body.password||'');
+    if(!/^[6-9]\d{9}$/.test(mobile)) return lErr('Sahi 10-digit mobile daalo');
+    if(name.length < 3) return lErr('Poora naam daalo');
+    if(pw.length < 4) return lErr('Password kam se kam 4 character');
+    if(users[mobile]) return lErr('Ye mobile pehle se registered hai — Login karo');
+    const u = {name, mobile, password:pw, balance:0, withdrawable:0, totalDeposited:0, totalInvested:0, totalProfit:0, totalWithdrawn:0, hasInvested:false, investments:{}, txns:{}, createdAt:Date.now()};
+    users[mobile] = u; return lWrap(u);
+  }
+  if(path.endsWith('/login')){ const a = auth(); if(a.e) return a.e; return lWrap(a.u); }
+  if(path.endsWith('/settings')){
+    if(body.merchant_upi) db.settings.merchant_upi = String(body.merchant_upi).trim();
+    if(body.merchant_name) db.settings.merchant_name = String(body.merchant_name).trim();
+    ldbSave(); return {ok:true, settings:db.settings};
+  }
+  if(path.endsWith('/deposit')){
+    const a = auth(); if(a.e) return a.e; const u = a.u;
+    const amt = parseFloat(body.amount||0), utr = String(body.utr||'').trim();
+    if(amt < CONFIG.MIN_DEPOSIT) return lErr('Minimum deposit ₹'+CONFIG.MIN_DEPOSIT+' hai');
+    if(amt > CONFIG.MAX_DEPOSIT) return lErr('Maximum deposit ₹'+CONFIG.MAX_DEPOSIT+' hai');
+    if(!/^\d{12}$/.test(utr)) return lErr('UTR 12-digit number hona chahiye');
+    for(const m in users){ const tx = users[m].txns||{}; for(const id in tx){ if(tx[id].utr === utr) return lErr('❌ Ye UTR pehle use ho chuka hai!'); } }
+    u.balance = Math.round(((u.balance||0)+amt)*100)/100;
+    u.totalDeposited = Math.round(((u.totalDeposited||0)+amt)*100)/100;
+    lAddTxn(u,{type:'DEPOSIT',label:'Deposit '+fmt2(amt)+' (UTR '+utr+')',amount:amt,utr,status:'VERIFIED',orderId:body.order_id||lGen('ORD')});
+    return lWrap(u);
+  }
+  if(path.endsWith('/withdraw')){
+    const a = auth(); if(a.e) return a.e; const u = a.u; lAccrue(u);
+    const amt = parseFloat(body.amount||0), upi = String(body.upi||'').trim();
+    if(!u.hasInvested) return lErr('🔒 Pehle invest karo! Bina invest withdraw nahi hota.');
+    if(amt < CONFIG.MIN_WITHDRAW) return lErr('Minimum withdrawal ₹'+CONFIG.MIN_WITHDRAW+' hai');
+    if(amt > CONFIG.MAX_WITHDRAW) return lErr('Maximum withdrawal ₹'+CONFIG.MAX_WITHDRAW+' hai');
+    if(amt > (u.withdrawable||0)) return lErr('Withdrawable sirf '+fmt2(u.withdrawable)+' hai — profit badhao ya sell karo');
+    if(!/^[\w.\-]{2,}@[a-zA-Z]{2,}/.test(upi)) return lErr('Sahi UPI ID daalo (e.g. name@okaxis)');
+    u.withdrawable = Math.round(u.withdrawable-amt,2);
+    u.totalWithdrawn = Math.round(((u.totalWithdrawn||0)+amt)*100)/100;
+    lAddTxn(u,{type:'WITHDRAW',label:'Withdraw request '+fmt2(amt)+' → '+upi,amount:amt,sign:'-',upi,status:'PENDING'});
+    return lWrap(u);
+  }
+  if(path.endsWith('/invest')){
+    const a = auth(); if(a.e) return a.e; const u = a.u;
+    const kind = String(body.type||'brand'), itemId = String(body.item_id||body.brand_id||''), amt = parseFloat(body.amount||0);
+    let b, display, stored;
+    if(kind === 'plan'){
+      b = PLANS.find(x=>x.id===itemId); if(!b) return lErr('Plan nahi mila');
+      if(amt < b.min || amt > b.max) return lErr(b.name+' ke liye amount ₹'+b.min.toLocaleString('en-IN')+' – ₹'+b.max.toLocaleString('en-IN')+' ke beech hona chahiye');
+      display = b.name; stored = 'plan_'+itemId;
+    } else {
+      b = BRANDS.find(x=>x.id===itemId); if(!b) return lErr('Brand nahi mila');
+      if(amt < CONFIG.MIN_INVEST) return lErr('Minimum invest ₹150 hai');
+      display = b.name; stored = itemId;
+    }
+    if(amt > (u.balance||0)) return lErr('Wallet me sirf '+fmt2(u.balance)+' hai — pehle deposit karo');
+    const invId = lGen('INV');
+    u.investments = u.investments||{}; u.investments[invId] = {id:invId,brandId:stored,kind,brandName:display,amount:amt,daily:b.daily,days:b.days,startAt:Date.now(),status:'ACTIVE',profitCredited:0};
+    u.balance = Math.round(u.balance-amt,2);
+    u.totalInvested = Math.round(((u.totalInvested||0)+amt)*100)/100;
+    u.hasInvested = true;
+    lAddTxn(u,{type:'INVEST',label:display+' me invest',amount:amt,sign:'-'});
+    return lWrap(u);
+  }
+  if(path.endsWith('/sell')){
+    const a = auth(); if(a.e) return a.e; const u = a.u; lAccrue(u);
+    const inv = (u.investments||{})[String(body.inv_id||'')];
+    if(!inv || inv.status!=='ACTIVE') return lErr('Ye investment active nahi hai');
+    inv.status = 'CLOSED'; inv.closedAt = Date.now();
+    u.withdrawable = Math.round(((u.withdrawable||0)+inv.amount)*100)/100;
+    lAddTxn(u,{type:'SELL',label:inv.brandName+' sell — principal wapas',amount:inv.amount});
+    return lWrap(u);
+  }
+  return lErr('Endpoint nahi mila');
+}
+function localGet(path){
+  const db = ldbLoad();
+  if(path.startsWith('/api/me')){
+    const q = new URLSearchParams(path.split('?')[1]||'');
+    const u = db.users[q.get('mobile')||''];
+    if(!u || u.password !== q.get('password')) return {ok:false,error:'Login expire'};
+    const r = {ok:true, user:lPublic(u)}; ldbSave(); return r;
+  }
+  if(path.startsWith('/api/settings')){
+    const s = db.settings||{};
+    return {ok:true, merchant_upi:s.merchant_upi||merchantUpi, merchant_name:s.merchant_name||merchantName, bot_link:CONFIG.BOT_LINK, admin_set:false};
+  }
+  if(path.startsWith('/api/health')) return {ok:true, up:true, local:true};
+  return {ok:false,error:'not found'};
+}
+function goLocal(){
+  if(localMode) return; localMode = true;
+  const el = document.getElementById('botStatus');
+  if(el) el.textContent = '● Demo mode — data is device me save hoga';
+}
+
+async function apiPost(path, obj){
+  if(!localMode){
+    try{
+      const r = await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});
+      const d = await r.json().catch(()=>null);
+      if(r.ok && d && typeof d.ok === 'boolean'){ if(!d.ok) throw new Error(d.error||'Kuch galat ho gaya'); return d; }
+      if(d && typeof d.ok === 'boolean'){ throw new Error(d.error||'Kuch galat ho gaya'); }
+      goLocal(); // static hosting (GitHub Pages) — server nahi hai
+    }catch(e){
+      if(localMode){ /* fall through to local */ }
+      else if(e && e.message && !e.message.includes('fetch') && !e.message.includes('Network')) throw e;
+      else goLocal();
+    }
+  }
+  const d2 = localHandle(path, obj);
+  if(!d2.ok) throw new Error(d2.error||'Kuch galat ho gaya');
+  return d2;
+}
+async function apiGet(path){
+  if(localMode) return localGet(path);
+  try{
+    const r = await fetch(path);
+    const d = await r.json().catch(()=>null);
+    if(r.ok && d) return d;
+    goLocal(); return localGet(path);
+  }catch(e){ goLocal(); return localGet(path); }
+}
+async function refreshUser(silent){
+  if(!session) return;
+  try{
+    const d = await apiGet(`/api/me?mobile=${session.mobile}&password=${encodeURIComponent(session.password)}`);
+    if(d.ok && d.user){ user = d.user; renderAll(); }
+    else if(!silent){ logout(); }
+  }catch(e){ if(!silent) console.warn(e); }
+}
+async function withUser(fn){
+  try{ const d = await fn(); if(d.user){ user = d.user; renderAll(); } return d; }
+  catch(e){ toast(e.message,'error'); throw e; }
+}
+
+/* ================= AUTH ================= */
+let authMode='login';
+function authTab(m){authMode=m;
+  $('tabLogin').className='flex-1 py-2.5 rounded-xl font-bold text-sm '+(m==='login'?'bg-amber-400 text-black':'text-slate-300');
+  $('tabReg').className='flex-1 py-2.5 rounded-xl font-bold text-sm '+(m==='reg'?'bg-amber-400 text-black':'text-slate-300');
+  $('nameWrap').classList.toggle('hidden',m==='login');
+}
+async function doAuth(){
+  const mobile=$('authMobile').value.trim(), pass=$('authPass').value.trim(), name=$('authName').value.trim();
+  if(!/^[6-9]\d{9}$/.test(mobile)) return toast('Sahi 10-digit mobile daalo (6-9 se shuru)','error');
+  if(pass.length<4) return toast('Password kam se kam 4 character rakho','error');
+  try{
+    let d;
+    if(authMode==='reg'){
+      if(name.length<3) return toast('Register ke liye poora naam daalo','error');
+      d = await apiPost('/api/register',{name,mobile,password:pass});
+      toast('🎉 Account ban gaya! Welcome '+name.split(' ')[0],'success');
+    } else {
+      d = await apiPost('/api/login',{mobile,password:pass});
+    }
+    session={mobile,password:pass}; localStorage.setItem('pg_session',JSON.stringify(session));
+    user=d.user; enterApp();
+  }catch(e){ toast(e.message,'error'); }
+}
+function logout(){ session=null; user=null; localStorage.removeItem('pg_session'); $('appScreen').classList.add('hidden'); $('authScreen').classList.remove('hidden'); }
+
+/* ================= RENDER ================= */
+function activeInvested(){ let s=0; for(const id in (user.investments||{})) if(user.investments[id].status==='ACTIVE') s+=user.investments[id].amount; return s; }
+function renderWallet(){
+  $('uName').textContent=user.name; $('uMobile').textContent='• '+user.mobile;
+  $('pName').textContent=user.name; $('pMobile').textContent=user.mobile;
+  $('setUpi').value=merchantUpi; $('setUpiName').value=merchantName;
+  $('wBalance').textContent=fmt(user.balance);
+  $('wWithdrawable').textContent=fmt(user.withdrawable);
+  $('wInvested').textContent=fmt(activeInvested());
+  $('wProfit').textContent=fmt(user.totalProfit);
+  const hu=$('hUser'); if(hu) hu.textContent=user.name.split(' ')[0];
+  const wh=$('wdHint'); if(wh) wh.innerHTML = !user.hasInvested
+    ? '🔒 <b>Withdraw band hai</b> — pehle kisi brand me invest karo, tabhi withdraw khulega.'
+    : `✅ Withdraw khula hai — <b>${fmt(user.withdrawable)}</b> withdrawable hai (profit + sell/mature ke paise).`;
+}
+function brandCard(b){
+  const totalRet=(b.daily*b.days).toFixed(1);
+  return `<div class="brand-card glass rounded-3xl overflow-hidden">
+    <div class="relative h-36"><img src="${U(b.img)}" onerror="this.src='https://picsum.photos/seed/${b.id}/900/500'" class="w-full h-full object-cover">
+      <span class="absolute top-2 left-2 bg-black/70 text-white text-[11px] font-black px-2 py-1 rounded-full">${b.emoji} ${b.cat}</span>
+      <span class="absolute top-2 right-2 ${b.risk==='Low'?'bg-emerald-500':b.risk==='Medium'?'bg-amber-400 text-black':'bg-rose-500'} text-[10px] font-black px-2 py-1 rounded-full">${b.risk} Risk</span>
+      <span class="absolute bottom-2 right-2 bg-black/70 ${b.chg>=0?'text-emerald-400':'text-rose-400'} text-[11px] font-black px-2 py-1 rounded-full">${b.chg>=0?'▲':'▼'} ${Math.abs(b.chg)}%</span></div>
+    <div class="p-4">
+      <div class="flex justify-between items-start"><h4 class="font-black">${b.name}</h4><p class="text-right"><span class="block text-[10px] text-slate-400">PRICE</span><span class="font-black mono text-sm">₹${b.price.toLocaleString('en-IN')}</span></p></div>
+      <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">${b.desc}</p>
+      <div class="grid grid-cols-3 gap-1.5 text-center mt-3">
+        <div class="bg-black/30 rounded-lg py-1.5"><p class="text-[9px] text-slate-400">ROZ PROFIT</p><p class="font-black text-emerald-400 text-xs">${b.daily}%/din</p></div>
+        <div class="bg-black/30 rounded-lg py-1.5"><p class="text-[9px] text-slate-400">TOTAL RETURN</p><p class="font-black text-amber-400 text-xs">~${totalRet}%</p></div>
+        <div class="bg-black/30 rounded-lg py-1.5"><p class="text-[9px] text-slate-400">DURATION</p><p class="font-black text-xs">${b.days} din</p></div>
+      </div>
+      <button onclick="openInvest('${b.id}')" class="w-full mt-3 py-2.5 rounded-xl green text-black font-black text-sm">Invest karo • Min ₹150</button>
+    </div></div>`;
+}
+let catFilter='All';
+function renderBrands(){
+  const cats=['All',...new Set(BRANDS.map(b=>b.cat))];
+  $('catChips').innerHTML=cats.map(c=>`<button class="chip ${catFilter===c?'on':''}" onclick="catFilter='${c}';renderBrands()">${c}</button>`).join('');
+  const list=BRANDS.filter(b=>catFilter==='All'||b.cat===catFilter);
+  $('allBrands').innerHTML=list.map(brandCard).join('');
+  $('homeBrands').innerHTML=BRANDS.slice(0,6).map(brandCard).join('');
+  $('ticker').innerHTML=[...BRANDS,...BRANDS].map(b=>`<span>${b.emoji} ${b.name} <span class="text-emerald-400">₹${b.price.toLocaleString('en-IN')} ▲${b.chg}%</span></span>`).join('');
+  const cb=$('calcBrand'); if(cb) cb.innerHTML=BRANDS.map(b=>`<option value="${b.id}">${b.emoji} ${b.name} (${b.daily}%/din)</option>`).join('');
+  renderPlans();
+}
+function planCard(pl){
+  const total=(pl.daily*pl.days).toFixed(0);
+  return `<div class="brand-card glass rounded-3xl overflow-hidden">
+    <div class="p-5 text-white relative" style="background:${pl.grad}">
+      <div class="flex items-center justify-between"><span class="text-4xl">${pl.emoji}</span><span class="bg-black/35 text-[10px] font-black px-2.5 py-1 rounded-full">${pl.tag}</span></div>
+      <h4 class="font-black text-xl mt-2">${pl.name}</h4>
+      <p class="text-2xl font-black mt-1">₹${pl.min.toLocaleString('en-IN')} <span class="text-sm font-bold opacity-80">– ₹${pl.max.toLocaleString('en-IN')}</span></p>
+    </div>
+    <div class="p-4">
+      <div class="grid grid-cols-3 gap-1.5 text-center">
+        <div class="bg-black/30 rounded-lg py-1.5"><p class="text-[9px] text-slate-400">ROZ PROFIT</p><p class="font-black text-emerald-400 text-xs">${pl.daily}%/din</p></div>
+        <div class="bg-black/30 rounded-lg py-1.5"><p class="text-[9px] text-slate-400">TOTAL RETURN</p><p class="font-black text-amber-400 text-xs">~${total}%</p></div>
+        <div class="bg-black/30 rounded-lg py-1.5"><p class="text-[9px] text-slate-400">DURATION</p><p class="font-black text-xs">${pl.days} din</p></div>
+      </div>
+      <ul class="text-[11px] text-slate-300 mt-3 space-y-1">${pl.feats.map(f=>`<li>✅ ${f}</li>`).join('')}</ul>
+      <button onclick="openPlan('${pl.id}')" class="w-full mt-3 py-2.5 rounded-xl green text-black font-black text-sm">Is Plan me Invest karo</button>
+    </div></div>`;
+}
+function renderPlans(){
+  const hp=$('homePlans'), ap=$('allPlans'); if(!hp||!ap) return;
+  hp.innerHTML=PLANS.slice(0,3).map(planCard).join('');
+  ap.innerHTML=PLANS.map(planCard).join('');
+}
+function calcRender(){
+  if(!$('calcAmt')||!$('calcBrand')) return;
+  const amt=num($('calcAmt').value), b=BRANDS.find(x=>x.id===$('calcBrand').value)||BRANDS[0];
+  $('calcAmtLbl').textContent=fmt(amt);
+  $('calcOut').textContent='+'+fmt(amt*(b.daily/100)*30);
+  $('calcOut2').textContent=`${b.name} • ${b.daily}%/din • ${b.days} din me ~${fmt(amt*(b.daily/100)*b.days)} profit`;
+}
+function renderPortfolio(){
+  const invs=Object.values(user.investments||{}).sort((a,b)=>b.startAt-a.startAt);
+  if(!invs.length){ $('portfolioList').innerHTML=`<div class="glass rounded-3xl p-8 text-center text-slate-400 text-sm">Abhi koi investment nahi hai.<br><button onclick="showPage('brands')" class="mt-3 green text-black font-black px-5 py-2.5 rounded-xl text-sm">Pehla invest karo →</button></div>`; return; }
+  $('portfolioList').innerHTML=invs.map(inv=>{
+    const daysElapsed=(Date.now()-inv.startAt)/86400000;
+    const pct=Math.min(100,daysElapsed/inv.days*100);
+    const b=BRANDS.find(x=>x.id===inv.brandId); const pl=PLANS.find(x=>'plan_'+x.id===inv.brandId);
+    return `<div class="glass rounded-3xl p-4">
+      <div class="flex gap-3 items-center">
+        ${pl?`<div class="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl flex-none" style="background:${pl.grad}">${pl.emoji}</div>`: b?`<img src="${U(b.img)}" onerror="this.src='https://picsum.photos/seed/${b.id}/200/200'" class="w-14 h-14 rounded-2xl object-cover">`:'<div class="text-3xl">📈</div>'}
+        <div class="flex-1"><p class="font-black">${inv.brandName}</p><p class="text-[11px] text-slate-400">${inv.status} • ${inv.daily}%/din • ${inv.days} din • ${new Date(inv.startAt).toLocaleDateString('en-IN')}</p></div>
+        <div class="text-right"><p class="text-[10px] text-slate-400">INVESTED</p><p class="font-black">${fmt(inv.amount)}</p><p class="text-[10px] text-slate-400">PROFIT</p><p class="font-black text-emerald-400">+${fmt2(inv.profitCredited||0)}</p></div>
+      </div>
+      <div class="h-2 bg-black/40 rounded-full mt-3 overflow-hidden"><div class="h-full green rounded-full" style="width:${pct}%"></div></div>
+      <p class="text-[11px] text-slate-400 mt-1">${pct.toFixed(0)}% complete • Baaki ~${Math.max(0,Math.ceil(inv.days-daysElapsed))} din • Total value: <b class="text-white">${fmt(inv.amount+(inv.profitCredited||0))}</b></p>
+      ${inv.status==='ACTIVE'?`<button onclick="sellInvest('${inv.id}')" class="mt-2 gold text-black font-black text-xs px-4 py-2 rounded-xl">💵 Sell karo — paisa withdrawable me</button>`:''}
+    </div>`;}).join('');
+}
+function renderTxns(){
+  const txns=Object.values(user.txns||{}).sort((a,b)=>b.at-a.at);
+  const icon={DEPOSIT:'💰',WITHDRAW:'↗️',INVEST:'📈',SELL:'💵',MATURE:'🎉',PROFIT:'✨'};
+  if(!txns.length){$('txnList').innerHTML='<p class="text-xs text-slate-500 glass rounded-2xl p-4">Abhi koi transaction nahi.</p>';return;}
+  $('txnList').innerHTML=txns.map(t=>`<div class="glass rounded-2xl px-4 py-3 flex items-center gap-3">
+    <span class="text-xl">${icon[t.type]||'🧾'}</span>
+    <div class="flex-1"><p class="text-sm font-bold">${t.label||t.type}</p><p class="text-[10px] text-slate-400">${new Date(t.at).toLocaleString('en-IN')} ${t.utr?'• UTR '+t.utr:''} ${t.status?'• '+t.status:''}</p></div>
+    <p class="font-black ${t.sign==='-'?'text-rose-400':'text-emerald-400'}">${t.sign==='-'?'-':'+'}${fmt(t.amount)}</p></div>`).join('');
+}
+function renderAll(){ if(!user) return; renderWallet(); renderPortfolio(); renderTxns(); }
+function showPage(p){
+  document.querySelectorAll('.page').forEach(s=>s.classList.add('hidden'));
+  $('page-'+p).classList.remove('hidden');
+  document.querySelectorAll('.navb').forEach(b=>{ b.classList.toggle('text-amber-400',b.dataset.nav===p); b.classList.toggle('text-slate-400',b.dataset.nav!==p); });
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(session) refreshUser(true);
+}
+
+/* ================= DEPOSIT (YouPI-PG wala QR + UTR verify system) ================= */
+let depOrderId=null, depAmt=0;
+function openDeposit(){ $('depositModal').classList.add('open'); backToDep1(); }
+function backToDep1(){ $('depStep1').classList.remove('hidden'); $('depStep2').classList.add('hidden'); }
+function depChip(a,el){ $('depAmount').value=a; document.querySelectorAll('#depositModal .chip').forEach(c=>c.classList.remove('on')); if(el)el.classList.add('on'); }
+function depValidate(a){
+  if(!a||a<CONFIG.MIN_DEPOSIT) return `Minimum deposit ₹${CONFIG.MIN_DEPOSIT} hai`;
+  if(a>CONFIG.MAX_DEPOSIT) return `Maximum deposit ₹${CONFIG.MAX_DEPOSIT} hai`;
+  return null;
+}
+function depGenerate(){
+  const amt=parseFloat($('depAmount').value);
+  const err=depValidate(amt); if(err) return toast(err,'error');
+  depAmt=amt; depOrderId=genId('ORD');
+  const upiUri=`upi://pay?pa=${encodeURIComponent(merchantUpi)}&pn=${encodeURIComponent(merchantName)}&am=${amt.toFixed(2)}&cu=INR&tr=${encodeURIComponent(depOrderId)}`;
+  $('depStep1').classList.add('hidden'); $('depStep2').classList.remove('hidden');
+  $('depQrAmt').textContent=fmt2(amt)+' pay karo';
+  $('depQrUpi').textContent=merchantUpi+' • '+merchantName;
+  $('depUpiLink').href=upiUri;
+  const qc=$('qrcode'); qc.innerHTML='';
+  new QRCode(qc,{text:upiUri,width:170,height:170,colorDark:'#0f172a',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+  toast('QR ban gaya — scan karke pay karo, phir UTR daalo','success');
+}
+function depQrPreview(){}
+async function depVerify(){
+  const utr=$('depUtr').value.trim();
+  if(!/^\d{12}$/.test(utr)) return toast('UTR 12-digit number hona chahiye','error');
+  try{
+    await withUser(()=>apiPost('/api/deposit',{mobile:session.mobile,password:session.password,amount:depAmt,utr,order_id:depOrderId}));
+  }catch(e){ return; }
+  closeModal('depositModal'); $('depUtr').value='';
+  toast(`✅ ${fmt(depAmt)} deposit ho gaya! Ab invest karo — withdraw invest ke baad khulega`,'success');
+}
+
+/* ================= WITHDRAW ================= */
+function openWithdraw(){
+  $('withdrawModal').classList.add('open');
+  const box=$('wdRuleBox');
+  if(!user.hasInvested){ box.className='text-xs rounded-xl px-3 py-2.5 mt-3 leading-relaxed bg-rose-500/10 border border-rose-400/40 text-rose-200'; box.innerHTML='🔒 <b>Withdraw locked:</b> Tumne abhi tak invest nahi kiya. Pehle kisi brand me invest karo, phir profit withdraw hoga.'; }
+  else { box.className='text-xs rounded-xl px-3 py-2.5 mt-3 leading-relaxed bg-emerald-500/10 border border-emerald-400/40 text-emerald-200'; box.innerHTML=`✅ Tumne invest kar rakha hai. <b>Withdrawable: ${fmt(user.withdrawable)}</b> (profit + sell/mature ke paise). Min ₹200 • Max ₹50,000`; }
+}
+async function doWithdraw(){
+  const amt=parseFloat($('wdAmount').value), upi=$('wdUpi').value.trim();
+  if(!user.hasInvested) return toast('🔒 Pehle invest karo! Bina invest withdraw nahi hota.','error');
+  if(!amt||amt<CONFIG.MIN_WITHDRAW) return toast(`Minimum withdrawal ₹${CONFIG.MIN_WITHDRAW} hai`,'error');
+  if(amt>CONFIG.MAX_WITHDRAW) return toast(`Maximum withdrawal ₹${CONFIG.MAX_WITHDRAW} hai`,'error');
+  if(amt>(user.withdrawable||0)) return toast(`Withdrawable balance sirf ${fmt(user.withdrawable)} hai. Profit badhao ya investment sell karo.`,'error');
+  if(!/^[\w.\-]{2,}@[a-zA-Z]{2,}/.test(upi)) return toast('Sahi UPI ID daalo (e.g. name@okaxis)','error');
+  try{ await withUser(()=>apiPost('/api/withdraw',{mobile:session.mobile,password:session.password,amount:amt,upi})); }catch(e){ return; }
+  closeModal('withdrawModal'); $('wdAmount').value='';
+  toast('✅ Withdraw request lag gayi! Admin bot pe approve karega.','success');
+}
+
+/* ================= INVEST ================= */
+let curBrand=null, curType='brand', curPlan=null;
+function openInvest(id){
+  curType='brand'; curPlan=null;
+  curBrand=BRANDS.find(b=>b.id===id); if(!curBrand) return;
+  $('invImg').style.display='block'; $('invRangeNote').innerHTML='';
+  $('invAmtLbl').textContent='Kitna invest karna hai? (Min ₹150)';
+  $('investModal').classList.add('open');
+  $('invTitle').textContent=curBrand.emoji+' '+curBrand.name;
+  $('invImg').src=U(curBrand.img); $('invImg').onerror=function(){this.src='https://picsum.photos/seed/'+curBrand.id+'/900/500'};
+  $('invInfo').innerHTML=`${curBrand.desc}<br><b>Roz profit:</b> ${curBrand.daily}% • <b>Duration:</b> ${curBrand.days} din • <b>Risk:</b> ${curBrand.risk} • Price ₹${curBrand.price.toLocaleString('en-IN')}`;
+  $('invAmount').value=''; invPreview();
+}
+function openPlan(id){
+  curType='plan'; curPlan=PLANS.find(x=>x.id===id); if(!curPlan) return;
+  curBrand=curPlan;
+  $('investModal').classList.add('open');
+  $('invTitle').textContent=curPlan.emoji+' '+curPlan.name;
+  $('invImg').style.display='none';
+  $('invRangeNote').innerHTML=`<div class="mt-3 text-xs rounded-xl px-3 py-2.5 bg-amber-400/10 border border-amber-400/30 text-amber-200">💎 Is plan ke liye amount <b>₹${curPlan.min.toLocaleString('en-IN')} – ₹${curPlan.max.toLocaleString('en-IN')}</b> ke beech hona chahiye. ${curPlan.daily}%/din • ${curPlan.days} din • Total ~${(curPlan.daily*curPlan.days).toFixed(0)}%</div>`;
+  $('invAmtLbl').textContent=`Kitna invest karna hai? (₹${curPlan.min.toLocaleString('en-IN')} – ₹${curPlan.max.toLocaleString('en-IN')})`;
+  $('invInfo').innerHTML=`${curPlan.tag} • Roz profit <b>${curPlan.daily}%</b> seedha wallet me judta hai.<br>${curPlan.feats.map(f=>'✅ '+f).join(' &nbsp; ')}`;
+  $('invAmount').value=curPlan.min; invPreview();
+}
+function invChip(a,el){ $('invAmount').value=a; invPreview(); }
+function invPreview(){
+  const amt=parseFloat($('invAmount').value||0);
+  if(!curBrand) return;
+  if(!amt){ $('invPreview').innerHTML='Amount daalo — min ₹150. Wallet: <b>'+fmt(user.balance)+'</b>'; return; }
+  if(curType==='plan' && curPlan && (amt<curPlan.min||amt>curPlan.max)){ $('invPreview').innerHTML=`⚠️ <b class="text-rose-400">Amount ₹${curPlan.min.toLocaleString('en-IN')} – ₹${curPlan.max.toLocaleString('en-IN')} ke beech hona chahiye</b><br>Wallet: ${fmt(user.balance)}`; return; }
+  const profit=amt*(curBrand.daily/100)*curBrand.days;
+  $('invPreview').innerHTML=`Roz profit ~<b class="text-emerald-400">${fmt2(amt*curBrand.daily/100)}</b> • ${curBrand.days} din me total ~<b class="text-amber-400">₹${profit.toLocaleString('en-IN',{maximumFractionDigits:0})}</b><br>Wallet se katega: ${fmt(amt)} (balance: ${fmt(user.balance)})`;
+}
+async function doInvest(){
+  const amt=parseFloat($('invAmount').value);
+  if(!curBrand) return;
+  if(curType==='plan' && curPlan){ if(amt<curPlan.min||amt>curPlan.max) return toast(`Is plan ke liye amount ₹${curPlan.min.toLocaleString('en-IN')} – ₹${curPlan.max.toLocaleString('en-IN')} hona chahiye`,'error'); }
+  else if(!amt||amt<CONFIG.MIN_INVEST) return toast('Minimum invest ₹150 hai','error');
+  if(amt>(user.balance||0)) return toast(`Wallet me sirf ${fmt(user.balance)} hai — pehle deposit karo (min ₹150)`,'error');
+  try{ await withUser(()=>apiPost('/api/invest',{mobile:session.mobile,password:session.password,type:curType,item_id:curBrand.id,amount:amt})); }catch(e){ return; }
+  closeModal('investModal');
+  toast(`🚀 ${curBrand.name} me ${fmt(amt)} invest ho gaya! Roz profit wallet me aayega.`,'success');
+  showPage('portfolio');
+}
+async function sellInvest(id){
+  try{ await withUser(()=>apiPost('/api/sell',{mobile:session.mobile,password:session.password,inv_id:id})); }catch(e){ return; }
+  toast('💵 Investment sell ho gayi! Principal withdrawable me hai.','success');
+}
+
+/* ================= SETTINGS ================= */
+async function saveUpi(){
+  merchantUpi=$('setUpi').value.trim()||'youpi.merchant@okaxis';
+  merchantName=$('setUpiName').value.trim()||'PaisaGrow Invest';
+  localStorage.setItem('pg_upi',merchantUpi); localStorage.setItem('pg_upi_name',merchantName);
+  try{ await apiPost('/api/settings',{merchant_upi:merchantUpi,merchant_name:merchantName}); }
+  catch(e){ toast(e.message,'error'); return; }
+  toast('✅ UPI settings save ho gayi — ab QR isi UPI pe banega','success');
+}
+
+/* ================= BOOT ================= */
+async function enterApp(){
+  $('authScreen').classList.add('hidden'); $('appScreen').classList.remove('hidden');
+  renderBrands(); renderAll(); calcRender();
+  showPage('home');
+  refreshUser(true);
+}
+window.addEventListener('DOMContentLoaded', async ()=>{
+  renderBrands();
+  setInterval(()=>{ if(user) refreshUser(true); },25000);
+  try{
+    const s=await apiGet('/api/settings');
+    if(s && s.merchant_upi){ merchantUpi=s.merchant_upi; merchantName=s.merchant_name||merchantName; adminSet=!!s.admin_set; }
+  }catch(e){}
+  if(session){ user=null; 
+    try{ const d=await apiGet(`/api/me?mobile=${session.mobile}&password=${encodeURIComponent(session.password)}`); if(d.ok){ user=d.user; enterApp(); } }catch(e){}
+  }
+});
+</script>
+</body>
+</html>
