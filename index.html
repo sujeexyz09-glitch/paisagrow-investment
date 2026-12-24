@@ -20,7 +20,7 @@
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:80;display:none;align-items:flex-end;justify-content:center}
   .modal.open{display:flex} .sheet{background:#0b1422;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;border:1px solid rgba(255,255,255,.12);padding:22px}
   @media(min-width:640px){.modal{align-items:center}.sheet{border-radius:24px}}
-  input,select{background:#0f1b2e;border:1px solid #26374f;border-radius:12px;padding:12px 14px;width:100%;color:#fff;outline:none}
+  input,select,textarea{background:#0f1b2e;border:1px solid #26374f;border-radius:12px;padding:12px 14px;width:100%;color:#fff;outline:none}
   input:focus,select:focus{border-color:#f5c542}
   .chip{padding:8px 12px;border-radius:999px;border:1px solid #26374f;font-size:12px;font-weight:700;cursor:pointer;background:#0f1b2e}
   .chip.on{background:#f5c542;color:#111;border-color:#f5c542}
@@ -172,6 +172,12 @@
       <p class="font-black text-white text-sm mb-1">⚠️ Withdrawal Rule (dhyaan do)</p>
       Deposit ke paise seedha withdraw <b>nahi</b> hote. Pehle kisi brand me <b>invest</b> karna padega. Jo profit banta hai woh seedha <b>Withdrawable</b> me jata hai. Investment sell/mature hone par principal bhi withdrawable ho jata hai. Isi liye daily profit dekh ke hi withdraw lagao.
     </div>
+    <div class="glass rounded-3xl p-4 mt-4">
+      <p class="font-black text-sm">📩 Bank SMS se Payment Verify karo</p>
+      <p class="text-[11px] text-slate-400 mt-1">Deposit request ke baad bank jo SMS/Gmail alert aata hai, uska text yahan paste karo — amount + UTR match hote hi paisa balance me aa jayega. Bina asli payment koi paisa nahi milega.</p>
+      <textarea id="smsText" rows="3" class="mt-2 text-xs mono" placeholder="e.g. HDFC Bank: Rs. 1,000.00 credited to A/C XX1234 via UPI. Ref No 435812345678"></textarea>
+      <button onclick="verifyBySms()" class="mt-2 w-full py-2.5 rounded-xl green text-black font-black text-sm">📩 SMS se Verify karo</button>
+    </div>
     <h4 class="font-black mt-6 mb-2">🧾 Saari Transactions</h4>
     <div id="txnList" class="space-y-2"></div>
   </section>
@@ -233,6 +239,7 @@
     </div>
     <label class="text-xs font-bold block mt-4">12-Digit UTR / Ref Number (payment ke baad)</label>
     <input id="depUtr" maxlength="12" placeholder="e.g. 435812345678" class="mono mt-1 tracking-widest">
+    <p class="text-[11px] text-amber-200 bg-amber-400/10 border border-amber-400/30 rounded-xl px-3 py-2 mt-2">🔎 UTR daalne se paisa turant nahi milega — pehle payment <b>verify</b> hoga (bank SMS match ya admin bot pe Approve). Verify hone ke baad hi balance me ayega.</p>
     <button onclick="depVerify()" class="w-full py-3.5 rounded-2xl gold text-black font-black mt-3">✅ Verify & Deposit karo</button>
     <button onclick="backToDep1()" class="w-full py-2.5 text-xs font-bold text-slate-400 mt-1">← Amount badlo</button>
   </div>
@@ -377,10 +384,28 @@ function localHandle(path, body){
     if(amt > CONFIG.MAX_DEPOSIT) return lErr('Maximum deposit ₹'+CONFIG.MAX_DEPOSIT+' hai');
     if(!/^\d{12}$/.test(utr)) return lErr('UTR 12-digit number hona chahiye');
     for(const m in users){ const tx = users[m].txns||{}; for(const id in tx){ if(tx[id].utr === utr) return lErr('❌ Ye UTR pehle use ho chuka hai!'); } }
-    u.balance = Math.round(((u.balance||0)+amt)*100)/100;
-    u.totalDeposited = Math.round(((u.totalDeposited||0)+amt)*100)/100;
-    lAddTxn(u,{type:'DEPOSIT',label:'Deposit '+fmt2(amt)+' (UTR '+utr+')',amount:amt,utr,status:'VERIFIED',orderId:body.order_id||lGen('ORD')});
+    lAddTxn(u,{type:'DEPOSIT',label:'Deposit request '+fmt2(amt)+' (UTR '+utr+') — verify pending',amount:amt,utr,status:'PENDING',credited:false,orderId:body.order_id||lGen('ORD')});
     return lWrap(u);
+  }
+  if(path.endsWith('/observer')){
+    const a2 = auth(); if(a2.e) return a2.e; const u2 = a2.u;
+    const msg = String(body.message||'');
+    const am = msg.match(/(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i);
+    const um = msg.match(/(?:utr|ref(?:\s*no)?|upi\s*ref)\s*[:\-]?\s*([0-9]{12})/i) || msg.match(/\b([0-9]{12})\b/);
+    const pamt = am ? parseFloat(String(am[1]).replace(/,/g,'')) : null, putr = um ? um[1] : null;
+    if(pamt === null) return lErr('SMS me amount nahi mila — sahi bank alert paste karo');
+    for(const id in (u2.txns||{})){
+      const t = u2.txns[id];
+      if(t.type!=='DEPOSIT'||t.status!=='PENDING') continue;
+      if(Math.abs(parseFloat(t.amount||0)-pamt) > 0.01) continue;
+      if(putr && t.utr && putr !== t.utr) continue;
+      u2.balance = Math.round(((u2.balance||0)+parseFloat(t.amount))*100)/100;
+      u2.totalDeposited = Math.round(((u2.totalDeposited||0)+parseFloat(t.amount))*100)/100;
+      t.status='VERIFIED'; t.credited=true; t.source='BANK_SMS_OBSERVER'; if(putr) t.utr=putr;
+      t.label='Deposit '+fmt2(t.amount)+' (UTR '+(t.utr||'')+') — SMS verified';
+      return lWrap(u2);
+    }
+    return lErr('❌ Koi pending deposit is SMS se match nahi hua — amount aur UTR dono pending request jaise hone chahiye');
   }
   if(path.endsWith('/withdraw')){
     const a = auth(); if(a.e) return a.e; const u = a.u; lAccrue(u);
@@ -656,7 +681,17 @@ async function depVerify(){
     await withUser(()=>apiPost('/api/deposit',{mobile:session.mobile,password:session.password,amount:depAmt,utr,order_id:depOrderId}));
   }catch(e){ return; }
   closeModal('depositModal'); $('depUtr').value='';
-  toast(`✅ ${fmt(depAmt)} deposit ho gaya! Ab invest karo — withdraw invest ke baad khulega`,'success');
+  toast('📨 Deposit request bhej di gayi — payment verify hone ke baad balance me ayega. Wallet me Bank SMS paste karke bhi verify kar sakte ho.','success');
+}
+
+async function verifyBySms(){
+  const msg = $('smsText').value.trim();
+  if(msg.length < 10) return toast('Bank SMS/Gmail alert ka poora text paste karo','error');
+  try{
+    await withUser(()=>apiPost('/api/observer',{mobile:session.mobile,password:session.password,message:msg}));
+  }catch(e){ return; }
+  $('smsText').value='';
+  toast('✅ Payment verify ho gaya — paisa balance me aa gaya hai!','success');
 }
 
 /* ================= WITHDRAW ================= */
